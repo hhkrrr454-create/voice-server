@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>الروم</title>
+<script src="/socket.io/socket.io.js"></script>
+<style>
+*{box-sizing:border-box;font-family:sans-serif}
+body{margin:0;background:#f4f4f4;height:100dvh;display:flex;flex-direction:column}
+#top{background:#fff;padding:8px;display:flex;align-items:center;gap:14px;border-bottom:1px solid #ddd;font-size:22px}
+#top b{flex:1;font-size:17px;text-align:center}
+#msgs{flex:1;overflow:auto;padding:10px}
+.row{display:flex;gap:8px;margin:12px 0;align-items:flex-start}
+.av{width:52px;height:52px;border-radius:8px;border:3px solid;display:flex;align-items:center;justify-content:center;font-size:24px;background:#eee;flex:none}
+.bub{flex:1;border-radius:10px;padding:7px 10px;min-width:0}
+.head{display:flex;gap:6px;align-items:center;font-size:13px;color:#333;flex-wrap:wrap}
+.name{font-weight:bold;font-size:16px;cursor:pointer}
+.time{margin-inline-start:auto;color:#555}
+.txt{font-size:18px;margin-top:4px;word-wrap:break-word;white-space:pre-wrap}
+.bub img{max-width:100%;border-radius:8px;margin-top:5px}
+#bar{background:#fff;padding:8px;display:flex;gap:8px;align-items:center;border-top:1px solid #ddd}
+#bar button{border:0;background:none;font-size:26px;cursor:pointer}
+#text{flex:1;padding:12px;border:1px solid #ccc;border-radius:8px;font-size:17px;min-width:0}
+#send{color:#1597d6}
+#plus,#emoji{display:none;background:#fff;padding:12px;border-top:1px solid #ddd;font-size:30px;gap:16px;flex-wrap:wrap}
+#plus span,#emoji span{cursor:pointer}
+#menu{display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:5}
+#menuBox{background:#fff;width:78%;max-width:320px;height:100%;padding:15px;overflow:auto}
+#menuBox div{padding:13px 5px;border-bottom:1px solid #eee;font-size:17px}
+#card{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:6;align-items:center;justify-content:center}
+#cardBox{background:#fff;width:88%;max-width:340px;border-radius:14px;overflow:hidden;text-align:center;padding-bottom:12px}
+#cover{height:110px;background:linear-gradient(45deg,#7b2ff7,#f107a3)}
+#cardAv{width:90px;height:90px;border-radius:50%;background:#eee;border:4px solid #fff;margin:-45px auto 5px;display:flex;align-items:center;justify-content:center;font-size:42px}
+#cardBox button{display:block;width:92%;margin:8px auto;padding:12px;border:0;border-radius:8px;background:#f0f0f0;font-size:16px}
+</style>
+</head>
+<body>
+<div id="top">
+<span onclick="showUsers()">👥</span>
+<span onclick="menu.style.display= block ">☰</span>
+<b>الروم</b>
+<span onclick="alert( إضافة صديق )">👤➕</span>
+</div>
+<div id="msgs"></div>
+<div id="plus">
+<span onclick="pick.click()">📷</span>
+<span onclick="pick.click()">🖼️</span>
+<span onclick="alert( إضافة صديق )">👤➕</span>
+<span onclick="sendLink( يوتيوب )">▶️</span>
+<span onclick="sendLink( تيك توك )">🎵</span>
+<span onclick="changeColor()">🎨</span>
+</div>
+<div id="emoji"></div>
+<div id="bar">
+<button id="send" onclick="send()">➤</button>
+<button onclick="toggle(emoji)">😀</button>
+<button onclick="toggle(plus)">＋</button>
+<input id="text" placeholder="اكتب هنا" onkeydown="if(event.key== Enter )send()">
+</div>
+<input type="file" id="pick" accept="image/*" hidden>
+<div id="menu" onclick="if(event.target==this)this.style.display= none ">
+<div id="menuBox">
+<h3>الغرفة الحالية: الروم</h3>
+<div>🏠 قائمة الرومات</div><div>🧱 حائط الأصدقاء</div><div>📰 الأخبار</div>
+<div>🏆 قائمة التصنيف</div><div>🛒 متجر الشات</div><div>🎨 تغير لون شكل الكتابه</div>
+<div>👑 Buy VIP</div><div>🚫 قائمة العقاب</div><div>⭐ Staff List</div>
+<div onclick="menu.style.display= none ">❌ إغلاق</div>
+</div></div>
+<div id="card" onclick="if(event.target==this)this.style.display= none ">
+<div id="cardBox"><div id="cover"></div><div id="cardAv">👤</div>
+<h3 id="cardName"></h3><p>⭐ 0 &nbsp; ❤️ 0</p>
+<button>عرض الملف الشخصي</button><button>خاص</button>
+<button>إضافة صديق</button><button>إرسال هدية</button><button>الأوامر</button>
+</div></div>
+<script>
+const socket=io();
+let name=localStorage.name||prompt("شو اسمك؟")||"زائر";
+localStorage.name=name;
+let colors=["#2196f3","#e91e63","#4caf50","#ff9800","#9c27b0","#00acc1"];
+let color=localStorage.color||colors[Math.floor(Math.random()*colors.length)];
+localStorage.color=color;
+let users=[];
+socket.emit("join",{name,color});
+socket.on("users",u=>users=u);
+socket.on("message",add);
+"😀😂😍😎😭😡👍❤️🔥🎉👑💎🌹😘🤔😴".match(/./gu).forEach(e=>{
+ let s=document.createElement("span");s.textContent=e;
+ s.onclick=()=>text.value+=e;emoji.appendChild(s);
+});
+function toggle(el){let v=el.style.display=="flex";plus.style.display=emoji.style.display="none";el.style.display=v?"none":"flex"}
+function send(){let t=text.value.trim();if(!t)return;socket.emit("chat",t);text.value=""}
+function sendLink(k){let l=prompt("حط رابط "+k);if(l)socket.emit("chat",k+": "+l)}
+function changeColor(){color=colors[(colors.indexOf(color)+1)%colors.length];localStorage.color=color;socket.emit("join",{name,color});alert("تغير لونك")}
+function showUsers(){alert("الموجودين بالروم:\n"+users.map(u=>u.name).join("\n"))}
+pick.onchange=()=>{let f=pick.files[0];if(!f)return;let r=new FileReader();
+r.onload=()=>socket.emit("image",r.result);r.readAsDataURL(f)};
+function add(m){
+ let row=document.createElement("div");row.className="row";
+ row.innerHTML=`<div class="av" style="border-color:${m.color}">👤</div>
+ <div class="bub" style="background:${m.color}33">
+ <div class="head"><span class="name"></span><span>👑</span>
+ <span class="time">${m.time}</span><span>🚫</span><span>↗️</span></div>
+ <div class="txt"></div></div>`;
+ row.querySelector(".name").textContent=m.name;
+ row.querySelector(".name").onclick=()=>{cardName.textContent=m.name;card.style.display="flex"};
+ if(m.image){let i=document.createElement("img");i.src=m.image;row.querySelector(".bub").appendChild(i)}
+ else row.querySelector(".txt").textContent=m.text;
+ msgs.appendChild(row);msgs.scrollTop=msgs.scrollHeight;
+}
+</script>
+</body>
+</html>
